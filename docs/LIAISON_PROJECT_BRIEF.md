@@ -62,8 +62,3 @@ Pattern: `security`
 
 - Add test suite and SECURITY.md to enable security profile
 - Define data governance policy docs
-
----
-
-## Related
-
