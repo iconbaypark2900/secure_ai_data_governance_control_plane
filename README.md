@@ -835,6 +835,12 @@ things is worse than none, because people copy it.
 Reporting, what is in scope, and the weaknesses that are known and accepted
 rather than hidden: [`SECURITY.md`](SECURITY.md).
 
+## Standards and contributing
+
+The published standards the code is held to, and the check that enforces each:
+[`docs/STANDARDS.md`](docs/STANDARDS.md). How to contribute:
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## Licence
 
 Apache 2.0.
