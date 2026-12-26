@@ -67,5 +67,3 @@ Pattern: `security`
 
 ## Related
 
-- [project_profile.yaml](/home/iconbaypark2900/dataScience/secure_ai_data_governance_control_plane/.spark-flow/project_profile.yaml)
-- [.spark-flow/README.md](/home/iconbaypark2900/dataScience/secure_ai_data_governance_control_plane/.spark-flow/README.md)

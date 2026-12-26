@@ -35,3 +35,6 @@ data/
 # TypeScript SDK build output
 sdk/typescript/dist/
 sdk/typescript/node_modules/
+
+# Working notes of local agent tools
+.spark-flow/
