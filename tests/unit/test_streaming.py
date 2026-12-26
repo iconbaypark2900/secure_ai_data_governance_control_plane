@@ -131,7 +131,7 @@ class TestHoldBackWindow:
 class TestRedaction:
     async def test_a_secret_never_reaches_the_client(self) -> None:
         """The property the whole design exists for."""
-        secret = "sk-ant-api03-AbCdEfGh1234567890"
+        secret = "sk-ant-api03-AbCdEfGh1234567890"  # secrets-ok
         governor = StreamGovernor(redacting(secret), window_chars=64, govern_every=16)
         answer = f"Use the key {secret} to authenticate the request and retry."
 
@@ -151,7 +151,7 @@ class TestRedaction:
 
     async def test_a_secret_split_across_chunks_is_still_caught(self) -> None:
         """Token boundaries fall wherever the model puts them, not where we want."""
-        secret = "sk-ant-api03-AbCdEfGh1234567890"
+        secret = "sk-ant-api03-AbCdEfGh1234567890"  # secrets-ok
         governor = StreamGovernor(redacting(secret), window_chars=64, govern_every=8)
         seen = ""
         for piece in ["Here: ", "sk-ant-", "api03-", "AbCdEf", "Gh12345", "67890", " done."]:
@@ -170,7 +170,7 @@ class TestRefusal:
         governor = StreamGovernor(refusing_on("AKIA"), window_chars=32, govern_every=8)
         emitted = ""
         refusal = None
-        for piece in ["The key is ", "AKIAIOSFODNN7EXAMPLE", " and it works."]:
+        for piece in ["The key is ", "AKIAIOSFODNN7EXAMPLE", " and it works."]:  # secrets-ok
             out = await governor.feed(piece)
             if out and out.is_refusal:
                 refusal = out.refusal
@@ -206,8 +206,7 @@ class TestEdges:
 
 
 class TestWindowMeasuredFromTheRightEnd:
-    """Regression: the margin must be measured from the governed end, not the
-    end of the raw stream.
+    """Regression: the margin must be measured from the governed end, not the raw stream's.
 
     The first implementation held back `window` characters from the end of
     everything produced so far. A secret near the *start* of a long answer sits
@@ -217,7 +216,7 @@ class TestWindowMeasuredFromTheRightEnd:
     """
 
     async def test_a_secret_early_in_a_long_answer_is_still_caught(self) -> None:
-        secret = "sk-ant-api03-AbCdEfGh1234567890"
+        secret = "sk-ant-api03-AbCdEfGh1234567890"  # secrets-ok
         answer = f"Use the key {secret} to authenticate. " + ("More explanation. " * 40)
         governor = StreamGovernor(redacting(secret), window_chars=64, govern_every=16)
 

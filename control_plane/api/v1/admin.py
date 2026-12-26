@@ -172,8 +172,11 @@ async def health(settings: SettingsDep) -> dict[str, Any]:
 
 @router.get("/ready", summary="Readiness probe", include_in_schema=False)
 async def ready(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
-    """Ready means the database answers. Without it there is no policy set, and
-    with no policy set every decision would be a default deny."""
+    """Ready means the database answers.
+
+    Without it there is no policy set, and with no policy set every decision
+    would be a default deny.
+    """
     try:
         await session.execute(text("SELECT 1"))
     except Exception as exc:

@@ -141,7 +141,7 @@ class TestDecisions:
         clean = await pdp.decide(request_for(payload="nothing sensitive here"))
         assert clean.effect == "allow"
 
-        dirty = await pdp.decide(request_for(payload="aws key AKIAIOSFODNN7EXAMPLE"))
+        dirty = await pdp.decide(request_for(payload="aws key AKIAIOSFODNN7EXAMPLE"))  # secrets-ok
         assert dirty.effect == "deny"
 
     async def test_pattern_assets_classify_unregistered_tables(self, pdp) -> None:
@@ -803,8 +803,9 @@ class TestScannerIntegration:
             request_for(payload=text, options=DecideOptions(min_confidence=0.9).model_dump())
 
     async def test_scanning_cannot_be_disabled_on_a_request_carrying_a_payload(self, pdp) -> None:
-        """ "Here is the data, do not look at it, tell me whether it is safe."
+        """Refuse a request that carries a payload and turns scanning off.
 
+        "Here is the data, do not look at it, tell me whether it is safe."
         A contradiction that needs no knowledge of the policy set to refuse.
         Before it was refused, it was the exception path to the one rule whose
         own description says it has none: the same token below is denied at

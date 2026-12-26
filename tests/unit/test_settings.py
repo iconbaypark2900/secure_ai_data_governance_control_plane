@@ -83,8 +83,11 @@ class TestCorsOrigins:
 
 
 class TestProductionHygiene:
-    """Settings read the ambient environment whatever ``_env_file`` says, so
-    these clear it first -- otherwise the result depends on the shell."""
+    """These tests clear the ambient environment first.
+
+    Settings read it whatever ``_env_file`` says -- otherwise the result
+    depends on the shell.
+    """
 
     @pytest.fixture(autouse=True)
     def _no_ambient_secrets(self, monkeypatch) -> None:
@@ -141,8 +144,11 @@ class TestDefaultsAreTheSafeOnes:
         assert Settings(_env_file=None).auth_disabled is False
 
     def test_tokenisation_is_off_until_configured(self) -> None:
-        """No development fallback: an ephemeral key would mint tokens that stop
-        reversing at the next restart."""
+        """There is no development fallback.
+
+        An ephemeral key would mint tokens that stop reversing at the next
+        restart.
+        """
         assert Settings(_env_file=None).tokenization_enabled is False
 
     def test_the_audit_log_is_one_chain_until_asked_otherwise(self) -> None:

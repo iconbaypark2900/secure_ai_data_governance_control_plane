@@ -1,4 +1,4 @@
-"""A governing proxy for the Model Context Protocol.
+r"""A governing proxy for the Model Context Protocol.
 
 The second reference enforcement point. Where the reverse proxy governs what an
 agent says to a model, this governs what an agent *does* -- the tools it calls,
@@ -27,8 +27,8 @@ capability is a great deal cheaper than refusing it afterwards.
 Everything this does not understand is forwarded unchanged. It is a proxy for a
 protocol it does not own, and the first duty is to not corrupt it.
 
-    PEP_MCP_UPSTREAM=http://127.0.0.1:3001/mcp \\
-    PEP_MCP_UPSTREAM_AUTH="Bearer ..." \\
+    PEP_MCP_UPSTREAM=http://127.0.0.1:3001/mcp \
+    PEP_MCP_UPSTREAM_AUTH="Bearer ..." \
     uvicorn pep.mcp_proxy.main:app --port 8170
 """
 

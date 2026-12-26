@@ -474,8 +474,10 @@ class TestOutcomeReporting:
         assert seen[0]["undischarged"] == ["watermark"]
 
     async def test_reporting_never_fails_the_caller(self) -> None:
-        """The action has already happened; a bookkeeping round trip must not
-        turn a reporting problem into an outage."""
+        """A bookkeeping round trip must not turn a reporting problem into an outage.
+
+        The action has already happened.
+        """
 
         def unreachable(request: httpx.Request) -> httpx.Response:
             if request.url.path.endswith("/outcome"):
@@ -598,8 +600,11 @@ class TestTheServerCanSayItDidNotDoIt:
             decision.enforce()
 
     def test_an_enforcement_point_with_its_own_redactor_may_still_declare_it(self) -> None:
-        """Subtraction only. The server shrinks what this client trusts; the
-        caller is still the one who can widen it, by declaring what it does."""
+        """Subtraction only.
+
+        The server shrinks what this client trusts; the caller is still the one
+        who can widen it, by declaring what it does.
+        """
         decision = Decision.from_response(self.UNRUN)
         assert decision.enforce(can_satisfy={"redact"}) == self.UNRUN["payload"]
 

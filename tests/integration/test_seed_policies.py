@@ -84,7 +84,7 @@ class TestProhibitions:
                 type=kind,
                 action="read",
                 resource="qdrant://kb_docs",
-                payload="export AWS_KEY=AKIAIOSFODNN7EXAMPLE",
+                payload="export AWS_KEY=AKIAIOSFODNN7EXAMPLE",  # secrets-ok
             )
             assert response.effect == "deny", principal
             assert response.determining_policy == "deny-credentials-anywhere"
@@ -330,7 +330,7 @@ class TestTheReturnLeg:
             action="return",
             resource="model://internal/llama-3-70b",
             resource_kind="model",
-            payload="the key is sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
+            payload="the key is sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",  # secrets-ok
             context={"destination": "internal"},
         )
         assert response.effect == "deny"
@@ -567,7 +567,9 @@ class TestTheDescriptionsAreChecked:
     async def test_a_pipeline_failure_is_recorded_like_the_description_says(
         self, reference, session, monkeypatch, audit_key
     ) -> None:
-        """`allow-analysts-read-unredacted` claims a record and an audit event
+        """A decision the pipeline cannot complete is still recorded.
+
+        `allow-analysts-read-unredacted` claims a record and an audit event
         on every decision unless persist is false. It was untrue in one place:
         the fail-closed path returned before the persist block, so a decision
         the pipeline could not complete wrote neither half. Made true rather

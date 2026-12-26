@@ -68,9 +68,9 @@ class TestPartialFramesAreNeverEmitted:
         assert len(list(decoder.feed("\n"))) == 1
 
     def test_a_crlf_split_between_chunks_is_not_read_as_a_blank_line(self) -> None:
-        """The subtle one: \\r then \\n arriving separately is one break, not two.
+        r"""The subtle one: \r then \n arriving separately is one break, not two.
 
-        Splitting eagerly would end the event at the \\r and emit it without its
+        Splitting eagerly would end the event at the \r and emit it without its
         data line.
         """
         decoder = SSEDecoder()
