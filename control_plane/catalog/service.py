@@ -24,7 +24,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, Select, delete, or_, select
+from sqlalchemy import CursorResult, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from control_plane.classification import taxonomy
@@ -113,7 +113,7 @@ class CatalogService:
         limit: int = 100,
         offset: int = 0,
     ) -> Sequence[DataAsset]:
-        statement: Select[tuple[DataAsset]] = select(DataAsset).order_by(DataAsset.urn)
+        statement = select(DataAsset).order_by(DataAsset.urn)
         if kind:
             statement = statement.where(DataAsset.kind == kind)
         if owner:

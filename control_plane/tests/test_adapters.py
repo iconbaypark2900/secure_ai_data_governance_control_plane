@@ -7,6 +7,7 @@ Verifies:
 - Budget-aware termination
 - Performance tracking
 """
+
 import asyncio
 import time
 from unittest.mock import AsyncMock, MagicMock
@@ -14,8 +15,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from control_plane.managed_adapters import (
-    AdapterCacheMixin,
-    AdapterTimeout,
     BudgetAwareAdapter,
     GateClosedError,
     PDPAdapter,
@@ -25,11 +24,8 @@ from control_plane.managed_adapters import (
 )
 from control_plane.perf import (
     AdapterCache,
-    CallMetrics,
-    PerformanceReport,
     batch_items,
     clear_adapter_caches,
-    enforce_timeout,
     get_adapter_cache,
     get_perf_report,
     process_batch,
@@ -42,21 +38,21 @@ from control_plane.perf import (
 # TopNGate tests                                                              #
 # --------------------------------------------------------------------------- #
 class TestTopNGate:
-    def test_acquires_up_to_limit(self):
+    def test_acquires_up_to_limit(self) -> None:
         gate = TopNGate(max_calls=3)
         assert gate.acquire() is True
         assert gate.acquire() is True
         assert gate.acquire() is True
         assert gate.calls == 3
 
-    def test_rejects_after_limit(self):
+    def test_rejects_after_limit(self) -> None:
         gate = TopNGate(max_calls=2)
         assert gate.acquire() is True
         assert gate.acquire() is True
         assert gate.acquire() is False
         assert gate.closed is True
 
-    def test_reset(self):
+    def test_reset(self) -> None:
         gate = TopNGate(max_calls=2)
         gate.acquire()
         gate.acquire()
@@ -70,16 +66,16 @@ class TestTopNGate:
 # AdapterCache tests                                                          #
 # --------------------------------------------------------------------------- #
 class TestAdapterCache:
-    def test_put_and_get(self):
+    def test_put_and_get(self) -> None:
         cache = AdapterCache(max_size=10)
         cache.put("key1", value="value1")
         assert cache.get("key1") == "value1"
 
-    def test_miss_returns_none(self):
+    def test_miss_returns_none(self) -> None:
         cache = AdapterCache(max_size=10)
         assert cache.get("nonexistent") is None
 
-    def test_evicts_lru(self):
+    def test_evicts_lru(self) -> None:
         cache = AdapterCache(max_size=2)
         cache.put("a", value="a")
         cache.put("b", value="b")
@@ -88,14 +84,14 @@ class TestAdapterCache:
         assert cache.get("b") == "b"
         assert cache.get("c") == "c"
 
-    def test_update_existing(self):
+    def test_update_existing(self) -> None:
         cache = AdapterCache(max_size=10)
         cache.put("key", value="old")
         cache.put("key", value="new")
         assert cache.get("key") == "new"
         assert len(cache) == 1
 
-    def test_clear(self):
+    def test_clear(self) -> None:
         cache = AdapterCache(max_size=10)
         cache.put("a", value="a")
         cache.put("b", value="b")
@@ -108,24 +104,24 @@ class TestAdapterCache:
 # BudgetAwareAdapter tests                                                    #
 # --------------------------------------------------------------------------- #
 class TestBudgetAwareAdapter:
-    def test_charge_within_budget(self):
+    def test_charge_within_budget(self) -> None:
         adapter = BudgetAwareAdapter(budget_limit=10.0)
         assert adapter.charge(3.0) is True
         assert adapter.spent == 3.0
         assert adapter.remaining == 7.0
 
-    def test_charge_exceeds_budget(self):
+    def test_charge_exceeds_budget(self) -> None:
         adapter = BudgetAwareAdapter(budget_limit=5.0)
         assert adapter.charge(3.0) is True
         assert adapter.charge(3.0) is False
         assert adapter.spent == 3.0
 
-    def test_unlimited_budget(self):
+    def test_unlimited_budget(self) -> None:
         adapter = BudgetAwareAdapter(budget_limit=None)
         assert adapter.charge(100.0) is True
         assert adapter.remaining is None
 
-    def test_reset(self):
+    def test_reset(self) -> None:
         adapter = BudgetAwareAdapter(budget_limit=10.0)
         adapter.charge(5.0)
         adapter.reset()
@@ -138,12 +134,12 @@ class TestBudgetAwareAdapter:
 # --------------------------------------------------------------------------- #
 class TestPDPAdapter:
     @pytest.fixture
-    def mock_pdp(self):
+    def mock_pdp(self) -> AsyncMock:
         pdp = AsyncMock()
         pdp.decide = AsyncMock(return_value={"decision": "allow"})
         return pdp
 
-    def test_gate_limits_calls(self, mock_pdp):
+    def test_gate_limits_calls(self, mock_pdp: AsyncMock) -> None:
         adapter = PDPAdapter(mock_pdp, budget_limit=100.0)
         request = MagicMock()
         request.principal = "user1"
@@ -152,7 +148,7 @@ class TestPDPAdapter:
         request.payload_hash = "abc123"
 
         # First 5 calls should succeed
-        for i in range(5):
+        for _ in range(5):
             result = asyncio.run(adapter.decide(request))
             assert result == {"decision": "allow"}
 
@@ -160,7 +156,7 @@ class TestPDPAdapter:
         with pytest.raises(GateClosedError):
             asyncio.run(adapter.decide(request))
 
-    def test_timeout_enforcement(self, mock_pdp):
+    def test_timeout_enforcement(self, mock_pdp: AsyncMock) -> None:
         """Test that timeout is enforced (120s default).
 
         Note: We can't easily test actual timeout with a 120s timeout,
@@ -169,7 +165,7 @@ class TestPDPAdapter:
         adapter = PDPAdapter(mock_pdp, budget_limit=100.0)
         assert adapter._timeout == 120.0
 
-    def test_caching(self, mock_pdp):
+    def test_caching(self, mock_pdp: AsyncMock) -> None:
         mock_pdp.decide = AsyncMock(return_value={"decision": "allow"})
         adapter = PDPAdapter(mock_pdp, budget_limit=100.0)
 
@@ -188,7 +184,7 @@ class TestPDPAdapter:
         assert mock_pdp.decide.call_count == 1  # Still 1
         assert result1 == result2
 
-    def test_budget_exhaustion(self, mock_pdp):
+    def test_budget_exhaustion(self, mock_pdp: AsyncMock) -> None:
         adapter = PDPAdapter(mock_pdp, budget_limit=1.0)
         request = MagicMock()
         request.principal = "user1"
@@ -204,7 +200,7 @@ class TestPDPAdapter:
         with pytest.raises(GateClosedError, match="Budget exhausted"):
             asyncio.run(adapter.decide(request))
 
-    def test_reset(self, mock_pdp):
+    def test_reset(self, mock_pdp: AsyncMock) -> None:
         adapter = PDPAdapter(mock_pdp, budget_limit=100.0)
         request = MagicMock()
         request.principal = "user1"
@@ -231,22 +227,22 @@ class TestPDPAdapter:
 # --------------------------------------------------------------------------- #
 class TestScannerAdapter:
     @pytest.fixture
-    def mock_scanner(self):
+    def mock_scanner(self) -> AsyncMock:
         scanner = AsyncMock()
         scanner.scan = AsyncMock(return_value={"findings": []})
         return scanner
 
-    def test_gate_limits_calls(self, mock_scanner):
+    def test_gate_limits_calls(self, mock_scanner: AsyncMock) -> None:
         adapter = ScannerAdapter(mock_scanner, budget_limit=100.0)
 
-        for i in range(5):
+        for _ in range(5):
             result = asyncio.run(adapter.scan("test payload"))
             assert result == {"findings": []}
 
         with pytest.raises(GateClosedError):
             asyncio.run(adapter.scan("test payload"))
 
-    def test_caching(self, mock_scanner):
+    def test_caching(self, mock_scanner: AsyncMock) -> None:
         adapter = ScannerAdapter(mock_scanner, budget_limit=100.0)
 
         # First call
@@ -264,22 +260,22 @@ class TestScannerAdapter:
 # --------------------------------------------------------------------------- #
 class TestRedactorAdapter:
     @pytest.fixture
-    def mock_redactor(self):
+    def mock_redactor(self) -> AsyncMock:
         redactor = AsyncMock()
         redactor.redact = AsyncMock(return_value={"redacted": "safe"})
         return redactor
 
-    def test_gate_limits_calls(self, mock_redactor):
+    def test_gate_limits_calls(self, mock_redactor: AsyncMock) -> None:
         adapter = RedactorAdapter(mock_redactor, budget_limit=100.0)
 
-        for i in range(5):
+        for _ in range(5):
             result = asyncio.run(adapter.redact("payload", "findings"))
             assert result == {"redacted": "safe"}
 
         with pytest.raises(GateClosedError):
             asyncio.run(adapter.redact("payload", "findings"))
 
-    def test_caching(self, mock_redactor):
+    def test_caching(self, mock_redactor: AsyncMock) -> None:
         adapter = RedactorAdapter(mock_redactor, budget_limit=100.0)
 
         result1 = asyncio.run(adapter.redact("payload", "findings"))
@@ -294,7 +290,7 @@ class TestRedactorAdapter:
 # Batch processing tests                                                      #
 # --------------------------------------------------------------------------- #
 class TestBatchProcessing:
-    def test_batch_items(self):
+    def test_batch_items(self) -> None:
         items = list(range(25))
         batches = batch_items(items, batch_size=10)
         assert len(batches) == 3
@@ -302,7 +298,7 @@ class TestBatchProcessing:
         assert batches[1] == list(range(10, 20))
         assert batches[2] == list(range(20, 25))
 
-    def test_process_batch(self):
+    def test_process_batch(self) -> None:
         items = [1, 2, 3, 4, 5]
         results = process_batch(items, lambda x: x * 2)
         assert results == [2, 4, 6, 8, 10]
@@ -312,7 +308,7 @@ class TestBatchProcessing:
 # Performance tracking tests                                                  #
 # --------------------------------------------------------------------------- #
 class TestPerformanceTracking:
-    def test_track_performance(self):
+    def test_track_performance(self) -> None:
         reset_perf_report()
         with track_performance("test_service") as tracker:
             time.sleep(0.01)
@@ -322,14 +318,14 @@ class TestPerformanceTracking:
         assert report.calls_by_service["test_service"] == 1
         assert tracker.metrics.duration_ms > 0
 
-    def test_error_tracking(self):
+    def test_error_tracking(self) -> None:
         reset_perf_report()
 
-        def failing_func():
+        def failing_func() -> None:
             raise ValueError("test error")
 
         try:
-            with track_performance("failing_service") as tracker:
+            with track_performance("failing_service"):
                 failing_func()
         except ValueError:
             pass
@@ -340,7 +336,7 @@ class TestPerformanceTracking:
         assert report.errors[0]["service"] == "failing_service"
         assert "ValueError" in report.errors[0]["error"]
 
-    def test_reset_perf_report(self):
+    def test_reset_perf_report(self) -> None:
         reset_perf_report()
         with track_performance("test"):
             pass
@@ -354,20 +350,20 @@ class TestPerformanceTracking:
 # Global cache tests                                                          #
 # --------------------------------------------------------------------------- #
 class TestGlobalCache:
-    def setup_method(self):
+    def setup_method(self) -> None:
         clear_adapter_caches()
 
-    def test_get_adapter_cache(self):
+    def test_get_adapter_cache(self) -> None:
         cache1 = get_adapter_cache("test_cache", max_size=10)
         cache2 = get_adapter_cache("test_cache", max_size=10)
         assert cache1 is cache2
 
-    def test_different_caches(self):
+    def test_different_caches(self) -> None:
         cache1 = get_adapter_cache("cache_a")
         cache2 = get_adapter_cache("cache_b")
         assert cache1 is not cache2
 
-    def test_clear_adapter_caches(self):
+    def test_clear_adapter_caches(self) -> None:
         cache = get_adapter_cache("test")
         cache.put("key", value="value")
         assert len(cache) == 1
@@ -383,7 +379,7 @@ class TestIntegration:
     """End-to-end test of the adapter layer."""
 
     @pytest.fixture
-    def mock_components(self):
+    def mock_components(self) -> dict[str, AsyncMock]:
         pdp = AsyncMock()
         pdp.decide = AsyncMock(return_value={"decision": "allow"})
 
@@ -399,7 +395,7 @@ class TestIntegration:
             "redactor": redactor,
         }
 
-    def test_full_pipeline(self, mock_components):
+    def test_full_pipeline(self, mock_components: dict[str, AsyncMock]) -> None:
         """Test the full decision pipeline with adapters."""
         pdp_adapter = PDPAdapter(mock_components["pdp"], budget_limit=10.0)
         scanner_adapter = ScannerAdapter(mock_components["scanner"], budget_limit=10.0)

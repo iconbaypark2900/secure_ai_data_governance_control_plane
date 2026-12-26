@@ -32,8 +32,12 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
     "pytest-cov>=6.0",
-    "ruff>=0.9",
-    "mypy>=1.14",
+    # Compatible-release pins (PEP 440) for the two checkers. Bug fixes
+    # arrive; a new minor release, which may add or change checks, is taken
+    # on purpose. An open range is how a release that touched no project code
+    # turned CI red.
+    "ruff~=0.17.8",
+    "mypy~=2.5.0",
     "aiosqlite>=0.20",
     "types-pyyaml>=6.0",
 ]
@@ -58,14 +62,21 @@ target-version = "py312"
 extend-exclude = ["migrations/versions"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "N", "UP", "B", "C4", "SIM", "RUF", "ASYNC", "S"]
+# Each family enforces a written standard; docs/STANDARDS.md gives the sources.
+# D is pydocstyle: PEP 257 docstrings, with sections in the Google layout.
+select = ["E", "F", "I", "N", "D", "UP", "B", "C4", "SIM", "RUF", "ASYNC", "S"]
 # S101: pytest relies on bare asserts.
 # B008: FastAPI's Depends() in a default argument is the documented idiom.
 # RUF012: mutable class attributes are how SQLAlchemy and Pydantic declare things.
 # N818: domain exceptions read better without an Error suffix at the call site
 #       (`except DecisionDenied`), and every one of them subclasses a clearly
 #       named base -- ControlPlaneError, AdapterError -- so they stay findable.
-ignore = ["S101", "B008", "RUF012", "N818"]
+# D1: a docstring on every public name is not enforced yet. The docstrings
+#     that exist are checked.
+ignore = ["S101", "B008", "RUF012", "N818", "D1"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S311"]

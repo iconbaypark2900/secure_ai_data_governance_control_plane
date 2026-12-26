@@ -8,35 +8,29 @@ PolicyStore) with:
 - Budget-aware early termination
 - Performance tracking
 """
+
 from __future__ import annotations
 
 import asyncio
-import time
-from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
 from typing import Any
 
 from control_plane.perf import (
     AdapterCache,
-    CallMetrics,
-    PerformanceReport,
-    enforce_timeout,
     get_adapter_cache,
-    get_perf_report,
     track_performance,
 )
 
 __all__ = [
-    "TopNGate",
-    "AdapterTimeout",
     "AdapterCacheMixin",
-    "BudgetAwareAdapter",
-    "PDPAdapter",
-    "ScannerAdapter",
-    "RedactorAdapter",
+    "AdapterTimeout",
     "AuditServiceAdapter",
+    "BudgetAwareAdapter",
     "CatalogServiceAdapter",
+    "PDPAdapter",
     "PolicyStoreAdapter",
+    "RedactorAdapter",
+    "ScannerAdapter",
+    "TopNGate",
 ]
 
 
@@ -72,7 +66,7 @@ class TopNGate:
     def closed(self) -> bool:
         return self._closed
 
-    def reset(self):
+    def reset(self) -> None:
         self._calls = 0
         self._closed = False
 
@@ -100,7 +94,7 @@ class AdapterCacheMixin:
     def _cache_get(self, *args: Any, **kwargs: Any) -> Any | None:
         return self._cache.get(*args, **kwargs)
 
-    def _cache_put(self, *args: Any, value: Any, **kwargs: Any):
+    def _cache_put(self, *args: Any, value: Any, **kwargs: Any) -> None:
         self._cache.put(*args, value=value, **kwargs)
 
     def _cache_key(self, *args: Any, **kwargs: Any) -> str:
@@ -137,7 +131,7 @@ class BudgetAwareAdapter:
         self._spent += cost
         return True
 
-    def reset(self):
+    def reset(self) -> None:
         self._spent = 0.0
 
 
@@ -151,7 +145,7 @@ class PDPAdapter(BudgetAwareAdapter):
     decisions keyed on (principal, resource, action, payload_hash).
     """
 
-    def __init__(self, pdp, budget_limit: float | None = None):
+    def __init__(self, pdp: Any, budget_limit: float | None = None) -> None:
         super().__init__(budget_limit)
         self._pdp = pdp
         self._gate = TopNGate(max_calls=5)
@@ -181,26 +175,26 @@ class PDPAdapter(BudgetAwareAdapter):
             return cached
 
         try:
-            with track_performance("pdp") as tracker:
+            with track_performance("pdp"):
                 result = await asyncio.wait_for(
                     self._pdp.decide(request, **kwargs),
                     timeout=self._timeout,
                 )
                 self._cache.put(cache_key, value=result)
                 return result
-        except asyncio.TimeoutError:
-            raise AdapterTimeout(f"PDP decision exceeded {self._timeout}s timeout")
+        except TimeoutError as exc:
+            raise AdapterTimeout(f"PDP decision exceeded {self._timeout}s timeout") from exc
 
     @property
     def calls(self) -> int:
         return self._gate.calls
 
-    def reset(self):
+    def reset(self) -> None:
         self._gate.reset()
         self._cache.clear()
         self.reset_budget()
 
-    def reset_budget(self):
+    def reset_budget(self) -> None:
         self._spent = 0.0
 
 
@@ -213,7 +207,7 @@ class ScannerAdapter(BudgetAwareAdapter):
     Caches scan results keyed on payload hash. Limits to 5 calls per instance.
     """
 
-    def __init__(self, scanner, budget_limit: float | None = None):
+    def __init__(self, scanner: Any, budget_limit: float | None = None) -> None:
         super().__init__(budget_limit)
         self._scanner = scanner
         self._gate = TopNGate(max_calls=5)
@@ -223,9 +217,7 @@ class ScannerAdapter(BudgetAwareAdapter):
     async def scan(self, payload: Any, **kwargs: Any) -> Any:
         """Scan a payload with adapter constraints."""
         if not self._gate.acquire():
-            raise GateClosedError(
-                f"Scanner calls exhausted (max {self._gate.max_calls})."
-            )
+            raise GateClosedError(f"Scanner calls exhausted (max {self._gate.max_calls}).")
 
         if not self.charge(0.5):
             raise GateClosedError("Budget exhausted")
@@ -236,21 +228,21 @@ class ScannerAdapter(BudgetAwareAdapter):
             return cached
 
         try:
-            with track_performance("scanner") as tracker:
+            with track_performance("scanner"):
                 result = await asyncio.wait_for(
                     self._scanner.scan(payload, **kwargs),
                     timeout=self._timeout,
                 )
                 self._cache.put(payload_hash, value=result)
                 return result
-        except asyncio.TimeoutError:
-            raise AdapterTimeout(f"Scanner exceeded {self._timeout}s timeout")
+        except TimeoutError as exc:
+            raise AdapterTimeout(f"Scanner exceeded {self._timeout}s timeout") from exc
 
     @property
     def calls(self) -> int:
         return self._gate.calls
 
-    def reset(self):
+    def reset(self) -> None:
         self._gate.reset()
         self._cache.clear()
         self._spent = 0.0
@@ -265,19 +257,19 @@ class RedactorAdapter(BudgetAwareAdapter):
     Caches redaction results keyed on (payload_hash, strategy).
     """
 
-    def __init__(self, redactor, budget_limit: float | None = None):
+    def __init__(self, redactor: Any, budget_limit: float | None = None) -> None:
         super().__init__(budget_limit)
         self._redactor = redactor
         self._gate = TopNGate(max_calls=5)
         self._timeout = 60.0
         self._cache = AdapterCache(max_size=500)
 
-    async def redact(self, payload: Any, findings: Any, strategy: str = "mask", **kwargs: Any) -> Any:
+    async def redact(
+        self, payload: Any, findings: Any, strategy: str = "mask", **kwargs: Any
+    ) -> Any:
         """Redact a payload with adapter constraints."""
         if not self._gate.acquire():
-            raise GateClosedError(
-                f"Redactor calls exhausted (max {self._gate.max_calls})."
-            )
+            raise GateClosedError(f"Redactor calls exhausted (max {self._gate.max_calls}).")
 
         if not self.charge(0.3):
             raise GateClosedError("Budget exhausted")
@@ -288,21 +280,21 @@ class RedactorAdapter(BudgetAwareAdapter):
             return cached
 
         try:
-            with track_performance("redactor") as tracker:
+            with track_performance("redactor"):
                 result = await asyncio.wait_for(
                     self._redactor.redact(payload, findings, strategy=strategy, **kwargs),
                     timeout=self._timeout,
                 )
                 self._cache.put(cache_key, value=result)
                 return result
-        except asyncio.TimeoutError:
-            raise AdapterTimeout(f"Redactor exceeded {self._timeout}s timeout")
+        except TimeoutError as exc:
+            raise AdapterTimeout(f"Redactor exceeded {self._timeout}s timeout") from exc
 
     @property
     def calls(self) -> int:
         return self._gate.calls
 
-    def reset(self):
+    def reset(self) -> None:
         self._gate.reset()
         self._cache.clear()
         self._spent = 0.0
@@ -317,7 +309,7 @@ class AuditServiceAdapter(BudgetAwareAdapter):
     Enforces timeout on audit writes. No caching (audit must be persisted).
     """
 
-    def __init__(self, audit_service, budget_limit: float | None = None):
+    def __init__(self, audit_service: Any, budget_limit: float | None = None) -> None:
         super().__init__(budget_limit)
         self._audit_service = audit_service
         self._timeout = 30.0
@@ -328,16 +320,16 @@ class AuditServiceAdapter(BudgetAwareAdapter):
             raise GateClosedError("Budget exhausted")
 
         try:
-            with track_performance("audit") as tracker:
+            with track_performance("audit"):
                 result = await asyncio.wait_for(
                     self._audit_service.append(event, **kwargs),
                     timeout=self._timeout,
                 )
                 return result
-        except asyncio.TimeoutError:
-            raise AdapterTimeout(f"Audit append exceeded {self._timeout}s timeout")
+        except TimeoutError as exc:
+            raise AdapterTimeout(f"Audit append exceeded {self._timeout}s timeout") from exc
 
-    def reset(self):
+    def reset(self) -> None:
         self._spent = 0.0
 
 
@@ -350,7 +342,7 @@ class CatalogServiceAdapter(BudgetAwareAdapter):
     Caches resolved assets keyed on URN.
     """
 
-    def __init__(self, catalog_service, budget_limit: float | None = None):
+    def __init__(self, catalog_service: Any, budget_limit: float | None = None) -> None:
         super().__init__(budget_limit)
         self._catalog = catalog_service
         self._gate = TopNGate(max_calls=5)
@@ -360,9 +352,7 @@ class CatalogServiceAdapter(BudgetAwareAdapter):
     async def resolve_asset(self, urn: str, **kwargs: Any) -> Any:
         """Resolve an asset with adapter constraints."""
         if not self._gate.acquire():
-            raise GateClosedError(
-                f"Catalog calls exhausted (max {self._gate.max_calls})."
-            )
+            raise GateClosedError(f"Catalog calls exhausted (max {self._gate.max_calls}).")
 
         if not self.charge(0.2):
             raise GateClosedError("Budget exhausted")
@@ -372,21 +362,21 @@ class CatalogServiceAdapter(BudgetAwareAdapter):
             return cached
 
         try:
-            with track_performance("catalog") as tracker:
+            with track_performance("catalog"):
                 result = await asyncio.wait_for(
                     self._catalog.resolve_asset(urn, **kwargs),
                     timeout=self._timeout,
                 )
                 self._cache.put(urn, value=result)
                 return result
-        except asyncio.TimeoutError:
-            raise AdapterTimeout(f"Catalog resolve exceeded {self._timeout}s timeout")
+        except TimeoutError as exc:
+            raise AdapterTimeout(f"Catalog resolve exceeded {self._timeout}s timeout") from exc
 
     @property
     def calls(self) -> int:
         return self._gate.calls
 
-    def reset(self):
+    def reset(self) -> None:
         self._gate.reset()
         self._cache.clear()
         self._spent = 0.0
@@ -401,7 +391,7 @@ class PolicyStoreAdapter(BudgetAwareAdapter):
     Caches compiled engines. Enforces timeout on writes.
     """
 
-    def __init__(self, policy_store, budget_limit: float | None = None):
+    def __init__(self, policy_store: Any, budget_limit: float | None = None) -> None:
         super().__init__(budget_limit)
         self._store = policy_store
         self._gate = TopNGate(max_calls=5)
@@ -411,9 +401,7 @@ class PolicyStoreAdapter(BudgetAwareAdapter):
     async def get_engine(self, **kwargs: Any) -> Any:
         """Get the compiled policy engine with adapter constraints."""
         if not self._gate.acquire():
-            raise GateClosedError(
-                f"PolicyStore calls exhausted (max {self._gate.max_calls})."
-            )
+            raise GateClosedError(f"PolicyStore calls exhausted (max {self._gate.max_calls}).")
 
         if not self.charge(0.1):
             raise GateClosedError("Budget exhausted")
@@ -423,42 +411,42 @@ class PolicyStoreAdapter(BudgetAwareAdapter):
             return cached
 
         try:
-            with track_performance("policy_store") as tracker:
+            with track_performance("policy_store"):
                 result = await asyncio.wait_for(
                     self._store.get_engine(**kwargs),
                     timeout=self._timeout,
                 )
                 self._cache.put("engine", value=result)
                 return result
-        except asyncio.TimeoutError:
-            raise AdapterTimeout(f"PolicyStore get_engine exceeded {self._timeout}s timeout")
+        except TimeoutError as exc:
+            raise AdapterTimeout(
+                f"PolicyStore get_engine exceeded {self._timeout}s timeout"
+            ) from exc
 
     async def write_policy(self, policy: Any, **kwargs: Any) -> Any:
         """Write a policy with adapter constraints."""
         if not self._gate.acquire():
-            raise GateClosedError(
-                f"PolicyStore calls exhausted (max {self._gate.max_calls})."
-            )
+            raise GateClosedError(f"PolicyStore calls exhausted (max {self._gate.max_calls}).")
 
         if not self.charge(0.5):
             raise GateClosedError("Budget exhausted")
 
         try:
-            with track_performance("policy_store_write") as tracker:
+            with track_performance("policy_store_write"):
                 result = await asyncio.wait_for(
                     self._store.write_policy(policy, **kwargs),
                     timeout=self._timeout,
                 )
                 self._cache.clear()  # Invalidate cache on write
                 return result
-        except asyncio.TimeoutError:
-            raise AdapterTimeout(f"PolicyStore write exceeded {self._timeout}s timeout")
+        except TimeoutError as exc:
+            raise AdapterTimeout(f"PolicyStore write exceeded {self._timeout}s timeout") from exc
 
     @property
     def calls(self) -> int:
         return self._gate.calls
 
-    def reset(self):
+    def reset(self) -> None:
         self._gate.reset()
         self._cache.clear()
         self._spent = 0.0

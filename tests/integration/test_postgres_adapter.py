@@ -281,7 +281,9 @@ class TestVectorStores:
         assert "embedding" in found["pg://public.embeddings"].attributes["columns"]
 
     async def test_the_embedding_column_is_not_sampled(self, vectors) -> None:
-        """Measured on a 1536-dimension store: 99.4% of a row is float text, and
+        """Leave the embedding column out of the sample.
+
+        Measured on a 1536-dimension store: 99.4% of a row is float text, and
         scanning 200 rows took 3,166 ms against 10 ms without it. A classifier
         cannot learn anything from an embedding -- the Qdrant adapter had said so
         since it was written, and this one predated pgvector being in view.

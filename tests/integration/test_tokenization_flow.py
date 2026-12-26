@@ -322,9 +322,12 @@ class TestAuditIntegrity:
 
 
 class TestResponseHandling:
-    """Recovered values travel in the response body, which is the one place this
-    design cannot fully protect. A proxy or APM agent that records bodies would
-    accumulate exactly the store tokenisation exists to avoid."""
+    """Recovered values travel in the response body.
+
+    That is the one place this design cannot fully protect. A proxy or APM agent
+    that records bodies would accumulate exactly the store tokenisation exists
+    to avoid.
+    """
 
     @pytest.fixture
     async def wired(self, authed_client, monkeypatch):
