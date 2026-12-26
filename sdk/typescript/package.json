@@ -17,14 +17,18 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "prepack": "rm -rf dist && npm run build",
     "prepublishOnly": "npm run typecheck && npm test"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.10.0",
+    "eslint": "^10.17.0",
     "typescript": "^5.7.0",
+    "typescript-eslint": "^8.77.0",
     "vite": "^7.3.8",
     "vitest": "^5.1.2"
   }
